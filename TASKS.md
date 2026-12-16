@@ -4,7 +4,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-01 — Bootstrap and loopback guard `[planned]`
+## T-01 — Bootstrap and loopback guard `[review]`
 
 **Goal:** installable package with a hard network boundary.
 
