@@ -37,6 +37,8 @@ def test_json_roundtrip() -> None:
         {"label": "totally_safe"},
         {"confidence": 1.5},
         {"confidence": -0.1},
+        {"confidence": True},
+        {"confidence": "0.5"},
         {"reason": ""},
         {"reason": "   "},
         {"evidence_checks": []},
@@ -47,6 +49,11 @@ def test_json_roundtrip() -> None:
 def test_invalid_responses_are_rejected(override: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         TriageResponse.model_validate({**VALID, **override})
+
+
+def test_integer_confidence_is_accepted() -> None:
+    response = TriageResponse.model_validate({**VALID, "confidence": 1})
+    assert response.confidence == 1.0
 
 
 def test_missing_fields_are_rejected() -> None:

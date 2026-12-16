@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Label(StrEnum):
@@ -25,3 +25,10 @@ class TriageResponse(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     reason: str = Field(min_length=1)
     evidence_checks: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _confidence_must_be_a_number(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("confidence must be a JSON number between 0 and 1")
+        return float(value)

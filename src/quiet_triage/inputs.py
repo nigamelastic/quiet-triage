@@ -13,7 +13,7 @@ import re
 import warnings
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -50,11 +50,14 @@ _SECRET_KV_RE = re.compile(
 )
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 _LONG_HEX_RE = re.compile(r"\b(?=[A-Fa-f0-9]{40,}\b)[A-Fa-f0-9]{40,}\b")
+_URL_USERINFO_RE = re.compile(r"(?P<scheme>https?://)[^/\s:@]+:[^/\s@]+@", flags=re.IGNORECASE)
 
 
 def _redact_match(match: re.Match[str]) -> str:
-    if "prefix" in match.groupdict() and "scheme" in match.groupdict():
+    if "prefix" in match.groupdict():
         return f"{match.group('prefix')}{match.group('scheme')} {_REDACTED}"
+    if "scheme" in match.groupdict():
+        return f"{match.group('scheme')}{_REDACTED}@"
     if "key" in match.groupdict():
         key_quote = match.group("kq")
         quote = match.group("quote")
@@ -76,6 +79,7 @@ def redact(text: str) -> str:
     out = _AUTH_HEADER_RE.sub(_redact_match, out)
     out = _BEARER_RE.sub(f"Bearer {_REDACTED}", out)
     out = _SECRET_KV_RE.sub(_redact_match, out)
+    out = _URL_USERINFO_RE.sub(_redact_match, out)
     out = _EMAIL_RE.sub(_REDACTED, out)
     out = _LONG_HEX_RE.sub(_REDACTED, out)
     return out
@@ -147,7 +151,10 @@ class Finding(BaseModel):
 
 
 def _redact_finding(finding: Finding) -> Finding:
-    """Scrub secret-like material from every free-text field we carry forward."""
+    """Scrub secret-like material from every free-text field we carry forward.
+
+    ``target`` is included because it is interpolated into prompts verbatim.
+    """
     remediation = finding.remediation.model_copy(
         update={
             "summary": redact(finding.remediation.summary),
@@ -157,6 +164,7 @@ def _redact_finding(finding: Finding) -> Finding:
     return finding.model_copy(
         update={
             "title": redact(finding.title),
+            "target": redact(finding.target),
             "evidence_redacted": redact(finding.evidence_redacted),
             "plain_meaning": redact(finding.plain_meaning),
             "remediation": remediation,
@@ -167,11 +175,18 @@ def _redact_finding(finding: Finding) -> Finding:
 # --- Loading ---------------------------------------------------------------
 
 
-def load_findings(path: str | Path) -> list[Finding]:
-    """Load findings from *path* (triage-bridge JSON or SARIF 2.1.0)."""
+class FindingDocument(NamedTuple):
+    """Loaded findings plus report-level metadata that must not be lost."""
+
+    schema_version: str | None
+    findings: list[Finding]
+
+
+def load_document(path: str | Path) -> FindingDocument:
+    """Load *path* (triage-bridge JSON or SARIF 2.1.0) with its schema version."""
     source = Path(path)
     try:
-        text = source.read_text(encoding="utf-8")
+        text = source.read_text(encoding="utf-8-sig")
     except OSError as exc:
         raise InputError(f"cannot read {source}: {exc}") from exc
     try:
@@ -180,28 +195,46 @@ def load_findings(path: str | Path) -> list[Finding]:
         raise InputError(
             f"{source} is not valid JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})"
         ) from exc
-    return parse_findings(data, source=str(source))
+    return parse_document(data, source=str(source))
+
+
+def load_findings(path: str | Path) -> list[Finding]:
+    """Load findings from *path* (triage-bridge JSON or SARIF 2.1.0)."""
+    return load_document(path).findings
 
 
 def parse_findings(data: Any, source: str = "<memory>") -> list[Finding]:
     """Normalize already-parsed JSON into findings, detecting the format."""
-    if isinstance(data, dict) and ("runs" in data or str(data.get("version", "")).startswith("2.")):
-        return _from_sarif(data, source)
+    return parse_document(data, source).findings
+
+
+def parse_document(data: Any, source: str = "<memory>") -> FindingDocument:
+    """Normalize already-parsed JSON, preserving the triage-bridge schema version."""
+    if isinstance(data, dict) and "runs" in data:
+        return FindingDocument(None, _from_sarif(data, source))
 
     if isinstance(data, dict) and "findings" in data:
-        _check_schema_version(data, source)
+        version = _schema_version(data, source)
         raw_findings = data["findings"]
         if not isinstance(raw_findings, list):
             raise InputError(f"{source}: 'findings' must be a JSON array")
-        return [
+        findings = [
             _finding_from_mapping(item, source, index) for index, item in enumerate(raw_findings)
         ]
+        return FindingDocument(version, findings)
 
     if isinstance(data, list):
-        return [_finding_from_mapping(item, source, index) for index, item in enumerate(data)]
+        return FindingDocument(
+            None,
+            [_finding_from_mapping(item, source, index) for index, item in enumerate(data)],
+        )
 
     if isinstance(data, dict) and "id" in data and "title" in data:
-        return [_finding_from_mapping(data, source, 0)]
+        return FindingDocument(None, [_finding_from_mapping(data, source, 0)])
+
+    if isinstance(data, dict) and str(data.get("version", "")).startswith("2."):
+        # SARIF-shaped but missing "runs": let the SARIF adapter report that.
+        return FindingDocument(None, _from_sarif(data, source))
 
     raise InputError(
         f"{source}: unsupported input format. Expected SARIF 2.1.0 (a JSON object with 'runs') "
@@ -210,15 +243,18 @@ def parse_findings(data: Any, source: str = "<memory>") -> list[Finding]:
     )
 
 
-def _check_schema_version(data: dict[str, Any], source: str) -> None:
+def _schema_version(data: dict[str, Any], source: str) -> str | None:
     version = data.get("schema_version")
-    if version is not None and str(version) != SCHEMA_VERSION:
+    if version is None:
+        return None
+    if str(version) != SCHEMA_VERSION:
         warnings.warn(
             f"{source}: schema_version {version!r} differs from supported {SCHEMA_VERSION!r}; "
             "fields may be missing or renamed",
             UserWarning,
             stacklevel=3,
         )
+    return str(version)
 
 
 def _finding_from_mapping(item: Any, source: str, index: int) -> Finding:
@@ -262,7 +298,7 @@ def _from_sarif(data: dict[str, Any], source: str) -> list[Finding]:
                 raise InputError(
                     f"{source}: SARIF run {run_index} result {result_index} must be a JSON object"
                 )
-            findings.append(_sarif_result(result, rules))
+            findings.append(_sarif_result(result, rules, run_index, result_index))
     return findings
 
 
@@ -275,7 +311,12 @@ def _sarif_rules(run: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {str(rule["id"]): rule for rule in rules if isinstance(rule, dict) and "id" in rule}
 
 
-def _sarif_result(result: dict[str, Any], rules: dict[str, dict[str, Any]]) -> Finding:
+def _sarif_result(
+    result: dict[str, Any],
+    rules: dict[str, dict[str, Any]],
+    run_index: int,
+    result_index: int,
+) -> Finding:
     rule_id = str(result.get("ruleId") or "unknown-rule")
     rule = rules.get(rule_id, {})
     message = _text(result.get("message")) or f"{rule_id} reported a result"
@@ -284,7 +325,8 @@ def _sarif_result(result: dict[str, Any], rules: dict[str, dict[str, Any]]) -> F
     uri, line, snippet = _sarif_location(result)
     target = f"{uri}:{line}" if line is not None else uri
 
-    title = _rule_text(rule, "shortDescription") or message.splitlines()[0][:200]
+    first_line = message.strip().splitlines()[0][:200] if message.strip() else ""
+    title = _rule_text(rule, "shortDescription") or first_line or rule_id
     help_uri = str(rule.get("helpUri") or "")
     remediation = Remediation(
         summary=_rule_text(rule, "help") or "Review the rule guidance and apply the vendor fix.",
@@ -296,7 +338,9 @@ def _sarif_result(result: dict[str, Any], rules: dict[str, dict[str, Any]]) -> F
     if target:
         evidence.append(f"location: {target}")
 
-    finding_id = hashlib.sha256(f"sarif\n{rule_id}\n{target}".encode()).hexdigest()
+    finding_id = hashlib.sha256(
+        f"sarif\n{run_index}\n{result_index}\n{rule_id}\n{target}".encode()
+    ).hexdigest()
     return _redact_finding(
         Finding(
             id=finding_id,
@@ -350,7 +394,7 @@ def _sarif_location(result: dict[str, Any]) -> tuple[str, int | None, str]:
     snippet = ""
     if isinstance(region, dict):
         start_line = region.get("startLine")
-        if isinstance(start_line, int):
+        if isinstance(start_line, int) and not isinstance(start_line, bool):
             line = start_line
         snippet_obj = region.get("snippet")
         if isinstance(snippet_obj, dict):

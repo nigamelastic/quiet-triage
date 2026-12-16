@@ -14,12 +14,11 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field
 
-from .config import validate_endpoint
+from .config import DEFAULT_ENDPOINT, validate_endpoint
 from .schemas import Label, TriageResponse
 
 _CHAT_PATH = "/v1/chat/completions"
 _DEFAULT_RETRIES = 2
-_DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
 
 
 class InferenceOutcome(BaseModel):
@@ -62,7 +61,7 @@ class LocalClient:
 
     def __init__(
         self,
-        endpoint: str = _DEFAULT_ENDPOINT,
+        endpoint: str = DEFAULT_ENDPOINT,
         model: str = "local-model",
         *,
         timeout: float = 30.0,
@@ -70,6 +69,10 @@ class LocalClient:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        if max_retries < 0:
+            raise ValueError("max_retries must be zero or greater")
         self._endpoint = validate_endpoint(endpoint)
         self._model = model
         self._timeout = timeout
@@ -106,7 +109,9 @@ class LocalClient:
             if attempt:
                 self._sleep(float(attempt))
             try:
-                with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                with httpx.Client(
+                    timeout=self._timeout, transport=self._transport, trust_env=False
+                ) as client:
                     http_response = client.post(url, json=payload)
                     http_response.raise_for_status()
                     completion = _ChatCompletion.model_validate(http_response.json())

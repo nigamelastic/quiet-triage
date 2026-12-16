@@ -129,6 +129,67 @@ def test_retry_backoff_is_linear() -> None:
     assert sleeps == [1.0, 2.0]
 
 
+def test_retry_then_success() -> None:
+    attempts = 0
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            return httpx.Response(503)
+        return httpx.Response(200, json=_completion(json.dumps(VALID_BODY)))
+
+    outcome = _client(handler, sleep=sleeps.append).triage("prompt")
+
+    assert attempts == 3
+    assert outcome.error is None
+    assert outcome.response.label is Label.LIKELY_FALSE_POSITIVE
+    assert sleeps == [1.0, 2.0]
+
+
+def test_client_ignores_proxy_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+    real_client = httpx.Client
+
+    class SpyClient(real_client):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            captured.update(kwargs)
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", SpyClient)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=_completion(json.dumps(VALID_BODY)))
+
+    _client(handler).triage("prompt")
+    assert captured["trust_env"] is False
+
+
+def test_endpoint_is_revalidated_on_every_call() -> None:
+    called = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(200, json=_completion(json.dumps(VALID_BODY)))
+
+    client = _client(handler)
+    client._endpoint = "http://example.com"  # type: ignore[attr-defined]
+    with pytest.raises(UnsafeEndpoint):
+        client.triage("prompt")
+    assert called is False
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [({"timeout": 0}, "timeout"), ({"max_retries": -1}, "max_retries")],
+)
+def test_invalid_client_options_rejected(kwargs: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        LocalClient(endpoint="http://127.0.0.1:11434", model="m", **kwargs)
+
+
 def test_non_loopback_endpoint_raises_before_any_request() -> None:
     called = False
 
@@ -155,4 +216,5 @@ def test_live_local_model_roundtrip() -> None:
         "There is no evidence. Answer needs_human.",
         system="You classify security findings. Answer with the required JSON only.",
     )
+    assert outcome.error is None
     assert outcome.response.reason

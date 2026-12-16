@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 _ALLOWED_SCHEMES = frozenset({"http", "https"})
 _LOOPBACK_HOSTNAMES = frozenset({"localhost", "::1", "127.0.0.1"})
 _LOOPBACK_HINT = "use 127.0.0.1, localhost, or ::1"
+DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
 
 
 class UnsafeEndpoint(ValueError):
@@ -39,6 +40,8 @@ def validate_endpoint(url: str) -> str:
         )
     if parsed.username is not None or parsed.password is not None:
         raise UnsafeEndpoint("credentials are not allowed in the inference endpoint URL")
+    if parsed.query or parsed.fragment:
+        raise UnsafeEndpoint("the inference endpoint must not contain a query string or fragment")
     try:
         parsed.port  # noqa: B018  # force urllib to validate the port
     except ValueError as exc:
@@ -69,7 +72,7 @@ class Settings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    endpoint: str = "http://127.0.0.1:11434"
+    endpoint: str = DEFAULT_ENDPOINT
     timeout: float = Field(default=30.0, gt=0)
     temperature: float = 0.0
     confidence_threshold: float = Field(default=0.65, ge=0.0, le=1.0)

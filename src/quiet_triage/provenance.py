@@ -84,7 +84,7 @@ def load_manifest(path: str | Path, model_path: str | Path | None = None) -> Man
     """
     manifest_path = Path(path)
     try:
-        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raw = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     except OSError as exc:
         raise ProvenanceError(f"cannot read manifest {manifest_path}: {exc}") from exc
     except json.JSONDecodeError as exc:

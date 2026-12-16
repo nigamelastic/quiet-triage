@@ -9,6 +9,7 @@ import pytest
 from quiet_triage.inputs import (
     InputError,
     Severity,
+    load_document,
     load_findings,
     parse_findings,
     redact,
@@ -79,6 +80,8 @@ def test_sarif_key_value_secret_is_redacted() -> None:
         ("token=supersecretvalue", "supersecretvalue"),
         ("contact admin@example.org", "admin@example.org"),
         ("digest " + "a" * 40, "a" * 40),
+        ("-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----", "MIIB"),
+        ("https://user:hunter2@example.org/repo", "hunter2"),
     ],
 )
 def test_redact_patterns(raw: str, secret: str) -> None:
@@ -131,3 +134,78 @@ def test_invalid_finding_reports_index() -> None:
 
 def test_no_results_is_an_empty_list() -> None:
     assert parse_findings({"version": "2.1.0", "runs": []}) == []
+
+
+# --- Metadata, robustness, uniqueness ---------------------------------------
+
+
+def test_schema_version_is_preserved() -> None:
+    document = load_document(FIXTURES / "findings.json")
+    assert document.schema_version == "1.0"
+    assert len(document.findings) == 2
+
+
+def test_matching_schema_version_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
+    parse_findings({"schema_version": "1.0", "findings": []})
+    assert [w for w in recwarn if issubclass(w.category, UserWarning)] == []
+
+
+def test_finding_with_version_field_is_not_misread_as_sarif() -> None:
+    finding = {
+        "id": "a",
+        "source_tool": "manual",
+        "title": "Example",
+        "severity": "low",
+        "version": "2.0.0",
+    }
+    assert len(parse_findings(finding)) == 1
+
+
+def test_sarif_ids_are_unique_for_duplicate_results() -> None:
+    result = {
+        "ruleId": "rule-1",
+        "message": {"text": "same finding"},
+        "locations": [
+            {
+                "physicalLocation": {
+                    "artifactLocation": {"uri": "a.py"},
+                    "region": {"startLine": 1},
+                }
+            }
+        ],
+    }
+    sarif = {"version": "2.1.0", "runs": [{"results": [result, result, result, result]}]}
+    findings = parse_findings(sarif)
+    assert len(findings) == 4
+    assert len({finding.id for finding in findings}) == 4
+
+
+def test_sarif_empty_message_does_not_crash() -> None:
+    sarif = {
+        "version": "2.1.0",
+        "runs": [{"results": [{"ruleId": "rule-1", "message": {"text": "\n"}}]}],
+    }
+    findings = parse_findings(sarif)
+    assert findings[0].title == "rule-1"
+
+
+def test_malformed_sarif_structures_raise_input_error() -> None:
+    with pytest.raises(InputError, match="run 0"):
+        parse_findings({"version": "2.1.0", "runs": [42]})
+    with pytest.raises(InputError, match="result 0"):
+        parse_findings({"version": "2.1.0", "runs": [{"results": [42]}]})
+
+
+def test_bom_prefixed_json_loads(tmp_path: Path) -> None:
+    path = tmp_path / "bom.json"
+    path.write_text(
+        '\ufeff{"id": "a", "source_tool": "x", "title": "t", "severity": "low"}',
+        encoding="utf-8",
+    )
+    assert len(load_findings(path)) == 1
+
+
+def test_target_is_redacted() -> None:
+    finding = load_findings(FIXTURES / "hostile_finding.json")[0]
+    assert "FAKE-TOKEN-FOR-TESTS" not in finding.target
+    assert "***REDACTED***" in finding.target

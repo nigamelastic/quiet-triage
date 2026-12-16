@@ -7,6 +7,7 @@ text as untrusted data, and rendering is bounded and reproducible.
 
 from __future__ import annotations
 
+import re
 from importlib import resources
 from typing import NamedTuple
 
@@ -16,6 +17,12 @@ from ..inputs import Finding
 _TRUNCATION_MARKER = "\n...[truncated]"
 _CLOSE_TAG = "</untrusted_finding>"
 _MIN_BODY_BUDGET = 80
+_DELIMITER_RE = re.compile(r"</?\s*untrusted_finding\s*>", flags=re.IGNORECASE)
+
+
+def _as_data(value: str) -> str:
+    """Neutralize delimiter tokens so untrusted text cannot close the block."""
+    return _DELIMITER_RE.sub("[delimiter removed]", value)
 
 
 class RenderedPrompt(NamedTuple):
@@ -51,12 +58,12 @@ def render_prompt(finding: Finding, settings: Settings) -> RenderedPrompt:
             delimiters plus a minimal body.
     """
     rendered = _FINDING_TEMPLATE.format(
-        title=finding.title,
+        title=_as_data(finding.title),
         severity=finding.severity.value,
-        target=finding.target or "unknown",
-        evidence=finding.evidence_redacted or "(none provided)",
-        plain_meaning=finding.plain_meaning or "(none provided)",
-        remediation=finding.remediation.summary,
+        target=_as_data(finding.target) or "unknown",
+        evidence=_as_data(finding.evidence_redacted) or "(none provided)",
+        plain_meaning=_as_data(finding.plain_meaning) or "(none provided)",
+        remediation=_as_data(finding.remediation.summary),
     )
     head, _, tail = rendered.partition(_CLOSE_TAG)
 
