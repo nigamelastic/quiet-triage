@@ -63,7 +63,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-04 — Prompt templates and response schema `[planned]`
+## T-04 — Prompt templates and response schema `[review]`
 
 **Goal:** safe, bounded prompts and strict output validation.
 
