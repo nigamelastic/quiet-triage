@@ -24,7 +24,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-02 — Input adapters `[planned]`
+## T-02 — Input adapters `[review]`
 
 **Goal:** load `triage-bridge` JSON and generic SARIF into a common list.
 

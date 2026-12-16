@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "triage-bridge",
+  "findings": [
+    {
+      "id": "e5cbe9ae81e432dbeaaf7f9b3510c327dbdaa46c9ae33a297b0ce25f4998047c",
+      "source_tool": "nuclei",
+      "tool_finding_id": "CVE-2026-12345",
+      "target": "192.0.2.10:443",
+      "asset": "web-01",
+      "title": "Outdated OpenSSL version",
+      "category": "vulnerability",
+      "severity": "high",
+      "severity_source": "cvss",
+      "cvss": 7.5,
+      "confidence": 0.95,
+      "exploitability": "public_exploit",
+      "evidence_redacted": "Version banner: OpenSSL 1.0.2. Authorization: Bearer FAKE-TOKEN-FOR-TESTS-1234567890",
+      "plain_meaning": "An old encryption library is reachable from the internet.",
+      "remediation": {
+        "summary": "Upgrade OpenSSL to a supported version.",
+        "steps": ["Check package version", "Apply vendor update", "Restart service"],
+        "effort": "medium",
+        "references": ["https://example.org/advisory"]
+      },
+      "first_seen": "2026-12-06T10:00:00Z",
+      "last_seen": "2026-12-06T10:00:00Z",
+      "status": "new",
+      "tags": ["internet-facing", "dependency"]
+    },
+    {
+      "id": "95c326d185b65984cacab31a6f713ce7c0446bfb41620f5b8920a878dee4b578",
+      "source_tool": "osv",
+      "tool_finding_id": "GHSA-xxxx-yyyy-zzzz",
+      "target": "lodash@4.17.20",
+      "title": "Prototype pollution in lodash",
+      "severity": "medium",
+      "severity_source": "mapped",
+      "confidence": 0.7,
+      "exploitability": "unknown",
+      "evidence_redacted": "package: lodash@4.17.20, advisory GHSA-xxxx-yyyy-zzzz",
+      "plain_meaning": "A JavaScript dependency has a known prototype pollution bug.",
+      "remediation": {
+        "summary": "Upgrade lodash to 4.17.21 or newer.",
+        "steps": ["Bump the dependency", "Regenerate the lockfile"],
+        "effort": "low",
+        "references": ["https://example.org/ghsa"]
+      },
+      "first_seen": "2026-12-06T10:00:00Z",
+      "last_seen": "2026-12-07T08:30:00Z",
+      "status": "unchanged",
+      "tags": ["dependency"]
+    }
+  ]
+}
