@@ -83,7 +83,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-05 — Local inference client `[planned]`
+## T-05 — Local inference client `[review]`
 
 **Goal:** call a loopback model with timeouts, retries, and graceful failure.
 
