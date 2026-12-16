@@ -43,7 +43,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-03 — Provenance manifest `[planned]`
+## T-03 — Provenance manifest `[review]`
 
 **Goal:** no model may run without a vetted manifest.
 
