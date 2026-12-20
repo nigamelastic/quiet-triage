@@ -32,6 +32,9 @@ dev = [
   "ruff>=0.5",
 ]
 
+[project.scripts]
+quiet-triage = "quiet_triage.cli:app"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
