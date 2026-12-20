@@ -103,7 +103,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-06 — Hashed decision ledger `[planned]`
+## T-06 — Hashed decision ledger `[review]`
 
 **Goal:** tamper-evident append-only record.
 
