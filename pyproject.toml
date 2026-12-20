@@ -52,6 +52,7 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra -m \"not integration\""
 markers = ["integration: requires a live local model on a loopback endpoint"]
 
