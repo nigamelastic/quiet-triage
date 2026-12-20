@@ -165,7 +165,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-09 — CLI and end-to-end offline smoke test `[planned]`
+## T-09 — CLI and end-to-end offline smoke test `[review]`
 
 **Goal:** usable from a terminal without any network.
 

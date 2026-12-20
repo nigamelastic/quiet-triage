@@ -43,21 +43,39 @@ AI security tools find more vulnerabilities, but false positives can add up to 3
 
 ---
 
-## Planned CLI
+## Usage
 
 ```bash
-quiet-triage findings.json --out triaged.json --ledger decisions.jsonl
-quiet-triage findings.sarif --format markdown --out triaged.md
+# Triage findings: ranked report + hash-chained decision ledger
+quiet-triage findings.json --out triaged.json --ledger decisions.jsonl --manifest manifests/example.json
+quiet-triage findings.sarif --format markdown --out triaged.md --ledger decisions.jsonl --manifest manifests/example.json
+
+# Audit the ledger
 quiet-triage verify-ledger decisions.jsonl
-quiet-triage models list                  # only models with valid provenance
-quiet-triage bench --report bench/results.md
+
+# Only models with valid provenance
+quiet-triage models list
+
+# Regenerate the benchmark report (from a source checkout)
+quiet-triage bench --report bench/results.md --mock
 ```
+
+`--format` accepts `json` (default), `markdown`, or `sarif`. `--config` points at a JSON file of `Settings` overrides (endpoint, timeout, confidence threshold, prompt cap).
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success (including findings that degraded to `needs_human`) |
+| 1 | Input or output error |
+| 2 | Configuration, endpoint, or provenance error |
+| 3 | Ledger error (write failure or failed verification) |
 
 ---
 
 ## Project status
 
-**Status: specification complete — implementation not started.** Depends on `triage-bridge` M2 for a stable finding schema, but can start its own foundation (T-01–T-04) immediately.
+**Status: core pipeline and CLI implemented (T-01–T-09).** No accuracy claim is made: the only committed benchmark result comes from the mock predictor and is clearly labeled as such in `bench/results.md`.
 
 ---
 
