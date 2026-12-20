@@ -145,7 +145,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-08 — Benchmark corpus and evaluation harness `[planned]`
+## T-08 — Benchmark corpus and evaluation harness `[review]`
 
 **Goal:** reproducible evidence for any accuracy claim.
 
