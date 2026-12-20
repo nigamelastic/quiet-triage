@@ -184,7 +184,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-10 — Docs and safety review `[planned]`
+## T-10 — Docs and safety review `[review]`
 
 **Goal:** honest, complete documentation.
 

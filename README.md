@@ -43,6 +43,43 @@ AI security tools find more vulnerabilities, but false positives can add up to 3
 
 ---
 
+## Quick start
+
+Requires Python 3.12+ and a local model server that speaks the OpenAI-compatible chat API (Ollama and llama.cpp both do).
+
+```bash
+pip install -e ".[dev]"
+
+# 1. A tiny synthetic input
+cat > demo.json <<'EOF'
+{
+  "schema_version": "1.0",
+  "findings": [
+    {
+      "id": "demo-1",
+      "source_tool": "demo",
+      "title": "SQL injection in the login handler",
+      "severity": "high",
+      "evidence_redacted": "db.py:10: cursor.execute('SELECT * FROM users WHERE name = ' + name)",
+      "plain_meaning": "User input is concatenated into a SQL query.",
+      "remediation": { "summary": "Use parameterized queries." }
+    }
+  ]
+}
+EOF
+
+# 2. Describe your model (copy the example and fill in real details)
+cp manifests/example.json manifests/my-model.json
+
+# 3. Run it (start Ollama or llama.cpp first)
+quiet-triage demo.json --out triaged.json --ledger decisions.jsonl --manifest manifests/my-model.json
+
+# 4. Audit the decision history
+quiet-triage verify-ledger decisions.jsonl
+```
+
+---
+
 ## Usage
 
 ```bash
@@ -76,6 +113,27 @@ quiet-triage bench --report bench/results.md --mock
 ## Project status
 
 **Status: core pipeline and CLI implemented (T-01–T-09).** No accuracy claim is made: the only committed benchmark result comes from the mock predictor and is clearly labeled as such in `bench/results.md`.
+
+---
+
+## Limitations
+
+- **Unmeasured accuracy.** No benchmark has been run against a real model yet. `bench/results.md` is mock output and is not evidence of accuracy.
+- **A triage aid, not an oracle.** `needs_human` is a normal outcome, and `likely_false_positive` is a suggestion for a person, never a dismissal.
+- **Prompt injection is mitigated, not solved.** See `docs/prompt-injection.md`.
+- **You need your own local model.** quiet-triage bundles no model; it talks to an OpenAI-compatible server on loopback.
+- **Synthetic benchmark.** The corpus is synthetic, so real-world performance may differ.
+- **English prompts.** The prompt templates are English-only for now.
+- **No UI or history beyond the ledger.** Output is JSON, Markdown, or SARIF.
+- **Not a scanner.** It consumes findings from other tools.
+
+---
+
+## Documentation
+
+- [`docs/safety-review.md`](docs/safety-review.md) — every safety rule with its enforcement point and tests
+- [`docs/prompt-injection.md`](docs/prompt-injection.md) — the threat and the mitigations
+- [`SECURITY.md`](SECURITY.md) — private vulnerability disclosure
 
 ---
 
