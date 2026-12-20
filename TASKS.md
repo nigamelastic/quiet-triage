@@ -124,7 +124,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-07 — Decision aggregation and ranking `[planned]`
+## T-07 — Decision aggregation and ranking `[review]`
 
 **Goal:** turn model responses into stable, non-destructive rankings.
 

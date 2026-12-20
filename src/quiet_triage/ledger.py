@@ -64,7 +64,8 @@ def _entry_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
 
-def _utc_timestamp(moment: datetime | None) -> str:
+def utc_timestamp(moment: datetime | None) -> str:
+    """Render *moment* (or now) as an ISO-8601 UTC string with a ``Z`` suffix."""
     value = moment if moment is not None else datetime.now(UTC)
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
@@ -113,7 +114,7 @@ def append(
         "confidence": decision.confidence,
         "reason_sha256": hashlib.sha256(decision.reason.encode("utf-8")).hexdigest(),
         "model": decision.model,
-        "timestamp": _utc_timestamp(now),
+        "timestamp": utc_timestamp(now),
     }
     entry = LedgerEntry.model_validate({**payload, "hash": _entry_hash(payload)})
 
