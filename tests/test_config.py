@@ -25,6 +25,8 @@ UNSAFE_ENDPOINTS = [
     "http://127.0.0.1.nip.io:11434",
     "http://[::2]:11434",
     "http://user:secret@127.0.0.1:11434",
+    "http://127.0.0.1:11434/?token=abc",
+    "http://127.0.0.1:11434/#fragment",
     "ftp://127.0.0.1:11434",
     "not-a-url",
 ]

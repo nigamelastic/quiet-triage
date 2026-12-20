@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "example-sast",
+          "informationUri": "https://example.org/example-sast",
+          "rules": [
+            {
+              "id": "py/sql-injection",
+              "shortDescription": { "text": "SQL query built from user input" },
+              "fullDescription": { "text": "User input is concatenated into a SQL statement." },
+              "help": { "text": "Use parameterized queries instead of string concatenation." },
+              "helpUri": "https://example.org/rules/sql-injection",
+              "defaultConfiguration": { "level": "error" }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "py/sql-injection",
+          "message": { "text": "User-controlled value reaches cursor.execute()." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/app/db.py" },
+                "region": {
+                  "startLine": 42,
+                  "snippet": { "text": "cursor.execute(\"SELECT * FROM users WHERE id = \" + user_id)" }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "py/weak-crypto",
+          "level": "warning",
+          "message": {
+            "text": "MD5 is used for hashing. api_key=FAKE-KEY-FOR-TESTS"
+          }
+        }
+      ]
+    }
+  ]
+}

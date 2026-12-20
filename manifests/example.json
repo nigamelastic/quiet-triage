@@ -1,0 +1,10 @@
+{
+  "model_name": "example-local-7b",
+  "version": "1.0",
+  "source_url": "https://example.invalid/models/example-local-7b",
+  "license": "Apache-2.0",
+  "file_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "vetted_on": "2026-12-01",
+  "vetted_by": "quiet-triage maintainers",
+  "notes": "Fictional example manifest for documentation and tests. It does not describe a real model."
+}

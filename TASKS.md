@@ -24,7 +24,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-02 — Input adapters `[planned]`
+## T-02 — Input adapters `[review]`
 
 **Goal:** load `triage-bridge` JSON and generic SARIF into a common list.
 
@@ -43,7 +43,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-03 — Provenance manifest `[planned]`
+## T-03 — Provenance manifest `[review]`
 
 **Goal:** no model may run without a vetted manifest.
 
@@ -63,7 +63,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-04 — Prompt templates and response schema `[planned]`
+## T-04 — Prompt templates and response schema `[review]`
 
 **Goal:** safe, bounded prompts and strict output validation.
 
@@ -83,7 +83,7 @@ Claim **one** card. Implement to acceptance criteria. Mock inference in all unit
 
 ---
 
-## T-05 — Local inference client `[planned]`
+## T-05 — Local inference client `[review]`
 
 **Goal:** call a loopback model with timeouts, retries, and graceful failure.
 

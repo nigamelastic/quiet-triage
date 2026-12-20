@@ -1,0 +1,11 @@
+<untrusted_finding>
+title: {title}
+severity: {severity}
+target: {target}
+evidence:
+{evidence}
+plain_meaning: {plain_meaning}
+remediation: {remediation}
+</untrusted_finding>
+
+Classify this finding. Answer with the JSON object only.
